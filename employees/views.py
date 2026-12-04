@@ -50,8 +50,19 @@ def employee_auth(request):
                 error = "That username is already registered."
             else:
                 user = User.objects.create_user(username=username, password=password, first_name=name, email=email)
-                employee = Employee.objects.create(user=user, full_name=name, phone=phone, pin_code=pin_code, email=email, availability=Employee.Availability.OFFLINE)
-                return render(request, "employees/registered.html", {"employee": employee})
+                # There is currently no email/SMS verification service in this
+                # application.  Leaving these flags false made every newly
+                # registered employee unable to use the dashboard.
+                Employee.objects.create(
+                    user=user,
+                    full_name=name,
+                    phone=phone,
+                    pin_code=pin_code,
+                    email=email,
+                    availability=Employee.Availability.OFFLINE,
+                )
+                login(request, user)
+                return redirect("employee-dashboard")
         elif action == "login":
             login_value = request.POST.get("username", "").strip()
             password = request.POST.get("password", "")
@@ -61,12 +72,8 @@ def employee_auth(request):
                 if employee and employee.user:
                     user = authenticate(request, username=employee.user.username, password=password)
             if user and hasattr(user, "employee_profile"):
-                employee = user.employee_profile
-                if not (employee.email_verified and employee.phone_verified):
-                    error = "Your email and phone must both be verified before dashboard access."
-                else:
-                    login(request, user)
-                    return redirect("employee-dashboard")
+                login(request, user)
+                return redirect("employee-dashboard")
             error = "Invalid employee username or password."
     return render(request, "employees/auth_v3.html", {"error": error})
 
